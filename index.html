@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shelf Bracket Stress Analysis (L-Bracket)</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="top-header">
+    <div>
+      <h1>Shelf Bracket Stress Analysis</h1>
+      <p class="subtitle">L-Shaped Wall-Mounted Bracket (130 &times; 135 &times; 20 mm, R = 3 mm) &bull; <strong>Material: 6.0 Hot Rolled Mild Steel</strong></p>
+    </div>
+    <nav class="nav-links">
+      <a href="#workspace">3D Model &amp; Inputs</a>
+      <a href="#diagrams">FBD &amp; Section Cuts</a>
+      <a href="#equations">Equations</a>
+    </nav>
+  </header>
+
+  <main id="workspace" class="workspace-grid">
+    <!-- LEFT PANEL: INPUTS -->
+    <section class="panel inputs-panel">
+      <h2>1. Design &amp; Load Inputs</h2>
+      <div id="validation-banner" class="error-banner hidden"></div>
+
+      <div class="control-group">
+        <label for="force-input">Downward Load F (N)</label>
+        <input type="number" id="force-input" value="95.6" min="1" max="50000" step="0.1" />
+      </div>
+
+      <div class="control-group">
+        <label for="pos-input">Load Position x<sub>F</sub> from Back Face (mm)</label>
+        <input type="number" id="pos-input" value="130" min="12" max="130" step="1" />
+        <small>Valid range: (t + R) to 130 mm (Arm length = 130 mm; shelf holes at x = 35 &amp; 115 mm)</small>
+      </div>
+
+      <div class="control-group">
+        <label for="thickness-input">Sheet Thickness t (mm)</label>
+        <input type="number" id="thickness-input" value="4" min="1" max="20" step="0.1" />
+        <small>Valid range: 1 mm to 20 mm (Fixed width b = 20.00 mm, fillet R = 3.00 mm, Height = 135 mm)</small>
+      </div>
+
+      <div class="control-group">
+        <label for="yield-input">Yield Strength &sigma;<sub>fail</sub> = S<sub>y</sub> (MPa) &mdash; <em>Fixed Material</em></label>
+        <input type="number" id="yield-input" value="220.594" readonly disabled style="background-color: #e2e8f0; color: #475569; cursor: not-allowed;" />
+        <small>6.0 Hot Rolled Mild Steel: &sigma;<sub>fail</sub> = 220.594 MPa, S<sub>ut</sub> = 399.826 MPa</small>
+      </div>
+
+      <div class="button-row">
+        <button id="btn-case1" class="btn secondary">Load Case 1 (95.6 N, x<sub>F</sub> = 130)</button>
+        <button id="btn-case2" class="btn secondary">Load Case 2 (50 N, x<sub>F</sub> = 80)</button>
+      </div>
+    </section>
+
+    <!-- CENTRE PANEL: 3D VIEWER -->
+    <section class="panel viewer-panel">
+      <div class="viewer-toolbar">
+        <label><input type="checkbox" id="toggle-vectors" checked /> Show Force &amp; Two Hole Supports</label>
+        <button id="btn-reset-cam" class="btn small">Reset View</button>
+      </div>
+
+      <div id="canvas-container"></div>
+
+      <div class="legend-bar">
+        <div class="legend-title">Material Appearance: <strong>6.0 Hot Rolled Mild Steel</strong> (E = 210,000 MPa, G = 79,000 MPa, &nu; = 0.28, &rho; = 7800 kg/m&sup3;)</div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: RESULTS -->
+    <section class="panel results-panel">
+      <h2>2. Analytical Results</h2>
+
+      <div class="result-card highlight">
+        <span class="label">Critical Factor of Safety (F.S. = &sigma;<sub>fail</sub> / &sigma;<sub>allow</sub>)</span>
+        <span id="res-fos" class="big-value">--</span>
+        <span id="res-status" class="sub-label">--</span>
+      </div>
+
+      <h3>Support 1: Upper Wall &empty;6 Hole (y = 115 mm)</h3>
+      <ul class="metric-list">
+        <li><span>Horizontal Reaction R<sub>x1</sub>:</span> <strong id="res-rx1">--</strong></li>
+        <li><span>Vertical Reaction R<sub>y1</sub>:</span> <strong id="res-ry1">--</strong></li>
+        <li><span>Lateral Reaction R<sub>z1</sub>:</span> <strong id="res-rz1">--</strong></li>
+      </ul>
+
+      <h3>Support 2: Lower Wall &empty;6 Hole (y = 35 mm)</h3>
+      <ul class="metric-list">
+        <li><span>Horizontal Reaction R<sub>x2</sub>:</span> <strong id="res-rx2">--</strong></li>
+        <li><span>Vertical Reaction R<sub>y2</sub>:</span> <strong id="res-ry2">--</strong></li>
+        <li><span>Lateral Reaction R<sub>z2</sub>:</span> <strong id="res-rz2">--</strong></li>
+      </ul>
+
+      <h3>Internal Loads on Model (Critical Section)</h3>
+      <ul class="metric-list">
+        <li><span>Critical Location:</span> <strong id="res-crit-loc">--</strong></li>
+        <li><span>Axial Force (N):</span> <strong id="res-n">--</strong></li>
+        <li><span>In-Plane Shear Force (V<sub>y</sub>):</span> <strong id="res-vy">--</strong></li>
+        <li><span>Out-of-Plane Shear Force (V<sub>z</sub>):</span> <strong id="res-vz">--</strong></li>
+        <li><span>Internal Torque (T):</span> <strong id="res-t">--</strong></li>
+        <li><span>Out-of-Plane Bending (M<sub>y</sub>):</span> <strong id="res-int-my">--</strong></li>
+        <li><span>In-Plane Bending (M<sub>z</sub>):</span> <strong id="res-int-mz">--</strong></li>
+      </ul>
+
+      <h3>Stresses on Bracket Model</h3>
+      <ul class="metric-list">
+        <li><span>Max Normal Stress (&sigma;<sub>x</sub>):</span> <strong id="res-sigmax">--</strong></li>
+        <li><span>Max Shear Stress (&tau;<sub>xy</sub>):</span> <strong id="res-tauxy">--</strong></li>
+        <li><span>Principal Stress &sigma;<sub>1</sub> (&sigma;<sub>allow</sub>):</span> <strong id="res-sigma1">--</strong></li>
+        <li><span>Principal Stress &sigma;<sub>2</sub>:</span> <strong id="res-sigma2">--</strong></li>
+        <li><span>Max In-Plane Shear (&tau;<sub>max</sub>):</span> <strong id="res-taumax">--</strong></li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- LOWER SECTIONS -->
+  <section id="diagrams" class="lower-section">
+    <h2>3. Free-Body Diagram &amp; Internal Section Cuts</h2>
+    <div class="diagrams-grid">
+      <div class="diagram-box">
+        <h3>Free-Body Diagram (Individual Hole Support Reactions)</h3>
+        <svg id="fbd-svg" viewBox="0 0 540 350" class="diagram-svg"></svg>
+      </div>
+      <div class="diagram-box">
+        <h3>Bending Moment Diagram M<sub>z</sub>(x) along Horizontal Arm</h3>
+        <svg id="bmd-svg" viewBox="0 0 540 350" class="diagram-svg"></svg>
+      </div>
+    </div>
+  </section>
+
+  <section id="equations" class="lower-section">
+    <h2>4. Governing Equations &amp; Live Substitutions</h2>
+    <div id="equations-output" class="equations-grid"></div>
+  </section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
